@@ -1,0 +1,437 @@
+<a class="skip-link" href="#main-content" (click)="$event.preventDefault(); main.focus()"
+  >Pular para o conteúdo</a
+>
+<div class="app-shell">
+  <aside class="sidebar" [class.open]="menu()" [attr.inert]="mobile() && !menu() ? '' : null">
+    <a class="brand" routerLink="/" aria-label="Tandem, início"
+      ><span class="brand-mark"><i></i><i></i></span>tandem<span>.</span></a
+    ><button
+      class="sidebar-close icon-button"
+      aria-label="Fechar navegação"
+      (click)="menu.set(false); mobileButton.focus()"
+    >
+      <td-icon name="close" />
+    </button>
+    <div class="workspace-label">
+      <span class="workspace-avatar">EC</span>
+      <div><strong>Estúdio Criativo</strong><small>Workspace de demonstração</small></div>
+    </div>
+    <span class="nav-label">SEU ESPAÇO DE TRABALHO</span>
+    <nav aria-label="Principal">
+      @for (link of links; track link.path) {
+        <a
+          [routerLink]="link.path"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: link.exact }"
+          ariaCurrentWhenActive="page"
+          ><td-icon [name]="link.icon" [size]="19" /><span>{{ link.label }}</span>
+          @if (link.path === '/projetos') {
+            <small>{{ store.projects().length }}</small>
+          }
+        </a>
+      }
+    </nav>
+    <div class="sidebar-projects">
+      <div>
+        <span>SEUS PROJETOS</span
+        ><button class="icon-button" aria-label="Criar projeto" (click)="ui.newProject()">
+          <td-icon name="plus" [size]="15" />
+        </button>
+      </div>
+      @for (project of store.projects().slice(0, 4); track project.id) {
+        <a [routerLink]="['/projetos', project.id]"
+          ><i [style.background]="project.color"></i>{{ project.name }}</a
+        >
+      }
+    </div>
+    <div class="sidebar-card">
+      <span>✳</span>
+      <h3>O próximo passo<br />não precisa ser grande.</h3>
+      <p>Só precisa começar.</p>
+    </div>
+    <button class="about-link" (click)="ui.about()">
+      <td-icon name="info" [size]="17" />Sobre esta experiência
+    </button>
+    <div class="profile">
+      <span class="avatar" style="background: #dedcf8">AC</span>
+      <div><strong>Alex Costa</strong><small>Perfil fictício · dados locais</small></div>
+      <span class="local-dot"></span>
+    </div>
+  </aside>
+  @if (menu()) {
+    <button
+      class="menu-backdrop"
+      aria-label="Fechar menu"
+      (click)="menu.set(false); mobileButton.focus()"
+    ></button>
+  }
+  <div class="main-shell" [attr.inert]="mobile() && menu() ? '' : null">
+    <header class="topbar">
+      <button
+        #mobileButton
+        class="mobile-menu icon-button"
+        aria-label="Abrir navegação"
+        [attr.aria-expanded]="menu()"
+        (click)="menu.set(!menu())"
+      >
+        <td-icon name="menu" />
+      </button>
+      <div class="breadcrumb">
+        Workspace<td-icon name="chevron" [size]="12" /><strong>{{ breadcrumb() }}</strong>
+      </div>
+      <form class="global-search" role="search" (ngSubmit)="search()">
+        <td-icon name="search" [size]="17" /><label class="sr-only" for="global-search"
+          >Buscar tarefas no workspace</label
+        ><input
+          #searchInput
+          id="global-search"
+          type="search"
+          name="q"
+          [(ngModel)]="globalQuery"
+          placeholder="Buscar uma tarefa..."
+          maxlength="150"
+        /><kbd>/</kbd>
+      </form>
+      <span class="demo-indicator"><i></i>Demo local</span
+      ><span
+        class="avatar small header-avatar"
+        style="background: #dedcf8"
+        title="Alex Costa, perfil fictício"
+        >AC</span
+      >
+    </header>
+    <main #main id="main-content" tabindex="-1">
+      @if (store.warning()) {
+        <div class="storage-warning" role="status">
+          <td-icon name="info" [size]="18" />{{ store.warning() }}
+        </div>
+      }
+      <router-outlet />
+      <footer class="app-footer">
+        <span>tandem<span>.</span></span>
+        <p>Menos ruído. Mais movimento.</p>
+        <button (click)="ui.about()">
+          Demonstração front-end · dados no dispositivo<td-icon name="info" [size]="13" />
+        </button>
+      </footer>
+    </main>
+  </div>
+</div>
+<dialog
+  #modal
+  class="app-dialog"
+  [class.task-dialog]="ui.mode() === 'task'"
+  [class.about-dialog]="ui.mode() === 'about'"
+  aria-labelledby="dialog-title"
+  (close)="closed()"
+  (click)="backdrop($event)"
+>
+  <button class="dialog-close icon-button" aria-label="Fechar janela" (click)="ui.close()">
+    <td-icon name="close" />
+  </button>
+  @switch (ui.mode()) {
+    @case ('task') {
+      <form #taskForm="ngForm" (ngSubmit)="taskForm.valid && ui.saveTask()">
+        <div class="dialog-heading">
+          <p class="eyebrow">
+            {{ ui.isNew ? 'UM NOVO PRÓXIMO PASSO' : ui.task.id + ' / DETALHES DA TAREFA' }}
+          </p>
+          <h2 id="dialog-title">
+            {{ ui.isNew ? 'Uma ideia começa aqui.' : 'Vamos dar mais um passo.' }}
+          </h2>
+        </div>
+        <div class="task-editor">
+          <section class="task-editor-main">
+            <label
+              >Título da tarefa<input
+                name="title"
+                [(ngModel)]="ui.task.title"
+                required
+                minlength="3"
+                maxlength="150"
+                pattern=".*\S.*\S.*\S.*"
+                placeholder="Qual é o próximo passo?" /></label
+            ><label
+              >Descrição<textarea
+                name="description"
+                [(ngModel)]="ui.task.description"
+                maxlength="5000"
+                rows="4"
+                placeholder="Contexto, referências e o que precisa acontecer."
+              ></textarea>
+            </label>
+            <div class="checklist-heading">
+              <h3><td-icon name="task" [size]="18" />Checklist</h3>
+              <span>{{ checkDone() }}/{{ ui.task.checklist.length }}</span>
+            </div>
+            <div class="editor-checklist">
+              @for (item of ui.task.checklist; track item.id) {
+                <div>
+                  <label
+                    ><input
+                      type="checkbox"
+                      [(ngModel)]="item.done"
+                      [name]="'check-' + item.id"
+                    /><span [class.checked]="item.done">{{ item.text }}</span></label
+                  ><button
+                    type="button"
+                    class="icon-button"
+                    [attr.aria-label]="'Remover item ' + item.text"
+                    (click)="ui.task.checklist.splice($index, 1)"
+                  >
+                    <td-icon name="close" [size]="14" />
+                  </button>
+                </div>
+              }
+            </div>
+            <div class="add-check">
+              <label class="sr-only" for="check-text">Novo item do checklist</label
+              ><input
+                id="check-text"
+                name="checkText"
+                [(ngModel)]="ui.checkText"
+                maxlength="200"
+                placeholder="Adicionar um pequeno passo"
+                (keydown.enter)="$event.preventDefault(); ui.addCheck()"
+              /><button
+                class="icon-button"
+                type="button"
+                aria-label="Adicionar item ao checklist"
+                [disabled]="!ui.checkText.trim()"
+                (click)="ui.addCheck()"
+              >
+                <td-icon name="plus" [size]="18" />
+              </button>
+            </div>
+            <p class="field-help">Os itens do checklist são salvos com as alterações da tarefa.</p>
+            @if (!ui.isNew) {
+              <section class="comments">
+                <h3><td-icon name="message" [size]="18" />Comentários locais</h3>
+                @for (comment of ui.task.comments; track comment.id) {
+                  <article>
+                    <span class="avatar tiny" [style.background]="member(comment.author).color">{{
+                      member(comment.author).initials
+                    }}</span>
+                    <div>
+                      <strong
+                        >{{ member(comment.author).name
+                        }}<small>{{ commentTime(comment.created) }}</small></strong
+                      >
+                      <p>{{ comment.text }}</p>
+                    </div>
+                  </article>
+                } @empty {
+                  <p class="field-help">
+                    Ainda sem comentários. Registre uma ideia para você mesmo.
+                  </p>
+                }
+                <label class="sr-only" for="comment-text">Novo comentário local</label
+                ><textarea
+                  id="comment-text"
+                  name="commentText"
+                  [(ngModel)]="ui.commentText"
+                  rows="2"
+                  maxlength="1000"
+                  placeholder="Uma ideia, um contexto, um lembrete..."
+                ></textarea>
+                <div class="comment-actions">
+                  <span>Sem envio para outras pessoas.</span
+                  ><button
+                    type="button"
+                    class="button outline"
+                    [disabled]="!ui.commentText.trim()"
+                    (click)="ui.addComment()"
+                  >
+                    Adicionar comentário
+                  </button>
+                </div>
+              </section>
+            }
+          </section>
+          <aside class="task-editor-sidebar">
+            <label
+              >Projeto<select name="projectId" [(ngModel)]="ui.task.projectId" required>
+                @for (project of store.projects(); track project.id) {
+                  <option [value]="project.id">{{ project.name }}</option>
+                }
+              </select></label
+            ><label
+              >Situação<select name="status" [(ngModel)]="ui.task.status">
+                @for (column of columns; track column.id) {
+                  <option [value]="column.id">{{ column.name }}</option>
+                }
+              </select></label
+            ><label
+              >Responsável<select name="assignee" [(ngModel)]="ui.task.assignee">
+                @for (member of members; track member.id) {
+                  <option [value]="member.id">{{ member.name }}</option>
+                }
+              </select></label
+            ><label
+              >Prioridade<select name="priority" [(ngModel)]="ui.task.priority">
+                <option value="alta">Alta</option>
+                <option value="media">Média</option>
+                <option value="baixa">Baixa</option>
+              </select></label
+            ><label>Prazo<input type="date" name="due" [(ngModel)]="ui.task.due" /></label
+            ><label
+              >Etiqueta<select name="label" [(ngModel)]="ui.task.label">
+                @for (label of labels; track label) {
+                  <option>{{ label }}</option>
+                }
+              </select></label
+            >
+            <p class="draft-note">
+              <td-icon name="info" [size]="16" />Pessoas e projetos são fictícios. Tudo fica neste
+              dispositivo.
+            </p>
+          </aside>
+        </div>
+        <div class="dialog-footer">
+          @if (!ui.isNew) {
+            <button type="button" class="delete-action" (click)="deleteTask()">
+              <td-icon name="trash" [size]="16" />Excluir tarefa
+            </button>
+          }
+          <button type="button" class="button outline" (click)="ui.close()">Cancelar</button
+          ><button type="submit" class="button primary" [disabled]="!taskForm.valid">
+            {{ ui.isNew ? 'Criar tarefa' : 'Salvar alterações'
+            }}<td-icon name="check" [size]="16" />
+          </button>
+        </div>
+      </form>
+    }
+    @case ('project') {
+      <form #projectForm="ngForm" (ngSubmit)="projectForm.valid && ui.saveProject()">
+        <div class="dialog-heading">
+          <p class="eyebrow">UM ESPAÇO PARA FAZER ACONTECER</p>
+          <h2 id="dialog-title">
+            {{ ui.isNew ? 'Qual é a próxima ideia?' : 'Um novo olhar para o projeto.' }}
+          </h2>
+          <p>Organize tarefas em torno de um objetivo.</p>
+        </div>
+        <div class="project-editor">
+          <label
+            >Nome do projeto<input
+              name="projectName"
+              [(ngModel)]="ui.project.name"
+              required
+              minlength="3"
+              maxlength="80"
+              pattern=".*\S.*\S.*\S.*"
+              placeholder="Ex.: Novo portfólio" /></label
+          ><label
+            >Descrição<textarea
+              name="projectDescription"
+              [(ngModel)]="ui.project.description"
+              maxlength="500"
+              rows="3"
+              placeholder="O que queremos construir juntos?"
+            ></textarea></label
+          ><label
+            >Prazo do projeto<input type="date" name="projectDue" [(ngModel)]="ui.project.due"
+          /></label>
+          <fieldset>
+            <legend>Uma cor para esta ideia</legend>
+            <div class="color-options">
+              @for (color of ui.colors; track color) {
+                <label [style.background]="color"
+                  ><input
+                    type="radio"
+                    name="projectColor"
+                    [value]="color"
+                    [(ngModel)]="ui.project.color"
+                    [attr.aria-label]="'Cor ' + color"
+                  /><span>{{ ui.project.color === color ? '✓' : '' }}</span></label
+                >
+              }
+            </div>
+          </fieldset>
+        </div>
+        <div class="dialog-footer">
+          @if (!ui.isNew) {
+            <button type="button" class="delete-action" (click)="deleteProject()">
+              <td-icon name="trash" [size]="16" />Excluir projeto
+            </button>
+          }
+          <button type="button" class="button outline" (click)="ui.close()">Cancelar</button
+          ><button type="submit" class="button primary" [disabled]="!projectForm.valid">
+            {{ ui.isNew ? 'Criar projeto' : 'Salvar projeto' }}<td-icon name="arrow" [size]="16" />
+          </button>
+        </div>
+      </form>
+    }
+    @case ('confirm') {
+      <div class="confirmation-content">
+        <span class="confirmation-icon"><td-icon name="info" [size]="27" /></span>
+        <p class="eyebrow">VAMOS CONFERIR ANTES?</p>
+        <h2 id="dialog-title">{{ ui.confirmTitle }}</h2>
+        <p>{{ ui.confirmText }}</p>
+        <div>
+          <button class="button outline" (click)="ui.cancelConfirm()">Manter como está</button
+          ><button class="button danger" (click)="ui.confirm()">Confirmar alteração</button>
+        </div>
+      </div>
+    }
+    @case ('about') {
+      <div class="about-content">
+        <div class="brand">
+          <span class="brand-mark"><i></i><i></i></span>tandem<span>.</span>
+        </div>
+        <p class="eyebrow">NO MESMO RITMO, DO SEU JEITO</p>
+        <h2 id="dialog-title">Menos ruído.<br />Mais movimento.</h2>
+        <p>
+          Um gerenciador de projetos demonstrativo, desenvolvido por Gustavo Paz com Angular,
+          TypeScript e Angular CDK.
+        </p>
+        <div class="about-info">
+          <td-icon name="users" [size]="24" />
+          <div>
+            <h3>Uma equipe imaginária</h3>
+            <p>
+              Alex, Júlia, Rafa e Léo são perfis fictícios. Comentários e atividades não são
+              enviados para pessoas reais.
+            </p>
+          </div>
+        </div>
+        <div class="about-info">
+          <td-icon name="info" [size]="24" />
+          <div>
+            <h3>Seu dispositivo, seu workspace</h3>
+            <p>
+              Não há login, backend, API, banco, analytics ou sincronização. A chave
+              <code>tandem-workspace</code> do navegador guarda projetos, tarefas e atividades.
+              Limpar os dados do site remove suas alterações. Use apenas conteúdo fictício.
+            </p>
+          </div>
+        </div>
+        <p class="about-hosting">
+          A hospedagem estática pode processar registros técnicos conforme a
+          <a
+            href="https://docs.github.com/pt/site-policy/privacy-policies/github-general-privacy-statement"
+            target="_blank"
+            rel="noreferrer"
+            >política do GitHub</a
+          >. Fonte Inter sob SIL Open Font License; código e ícones sob MIT.
+        </p>
+        <div class="about-actions">
+          <button class="button outline" (click)="store.export()">
+            <td-icon name="download" [size]="17" />Exportar dados</button
+          ><button class="text-link" (click)="reset()">
+            <td-icon name="reset" [size]="16" />Restaurar exemplo
+          </button>
+        </div>
+        <a
+          class="source-link"
+          href="https://github.com/gustapaz/tandem"
+          target="_blank"
+          rel="noreferrer"
+          >Explorar o código no GitHub <td-icon name="arrow" [size]="16"
+        /></a>
+      </div>
+    }
+  }
+</dialog>
+<div class="toast" [class.visible]="store.notice()" role="status" aria-live="polite">
+  <td-icon name="check" [size]="17" />{{ store.notice() }}
+</div>
